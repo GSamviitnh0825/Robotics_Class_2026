@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Robot Controller - WASD/Joystick</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            max-width: 900px;
+            width: 100%;
+        }
+        
+        .status {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: bold;
+        }
+        
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .controls-wrapper {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .control-section {
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+        
+        .control-section h2 {
+            margin-bottom: 15px;
+            color: #333;
+            text-align: center;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+            font-size: 18px;
+        }
+        
+        /* Keyboard-style buttons */
+        .keyboard-grid {
+            display: grid;
+            gap: 8px;
+            max-width: 280px;
+            margin: 0 auto;
+        }
+        
+        .wasd-grid {
+            grid-template-columns: repeat(3, 80px);
+            grid-template-rows: repeat(3, 80px);
+        }
+        
+        .numpad-grid {
+            grid-template-columns: repeat(3, 60px);
+            grid-template-rows: repeat(3, 60px);
+        }
+        
+        .qe-grid {
+            grid-template-columns: repeat(2, 100px);
+            grid-template-rows: 80px;
+        }
+        
+        .key-button {
+            font-size: 24px;
+            font-weight: bold;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.1s;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            position: relative;
+        }
+        
+        .key-button .key-label {
+            font-size: 28px;
+            font-weight: bold;
+        }
+        
+        .key-button .key-desc {
+            font-size: 10px;
+            margin-top: 4px;
+            opacity: 0.9;
+        }
+        
+        .key-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        
+        .key-button:active, .key-button.pressed {
+            transform: translateY(1px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            filter: brightness(0.9);
+        }
+        
+        .drive-key {
+            background: linear-gradient(145deg, #667eea, #5568d3);
+        }
+        
+        .waist-key {
+            background: linear-gradient(145deg, #fd7e14, #e66a00);
+        }
+        
+        .head-tilt-key {
+            background: linear-gradient(145deg, #28a745, #218838);
+        }
+        
+        .head-pan-key {
+            background: linear-gradient(145deg, #17a2b8, #138496);
+        }
+        
+        .stop-key {
+            background: linear-gradient(145deg, #dc3545, #c82333);
+        }
+        
+        /* Joystick */
+        .joystick-container {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            margin: 20px auto;
+        }
+        
+        .joystick-base {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, #e0e0e0, #f5f5f5);
+            box-shadow: inset 0 4px 8px rgba(0,0,0,0.1);
+            position: relative;
+        }
+        
+        .joystick-stick {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, #667eea, #5568d3);
+            position: absolute;
+            top: 60px;
+            left: 60px;
+            cursor: grab;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            transition: all 0.05s;
+        }
+        
+        .joystick-stick:active {
+            cursor: grabbing;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+        
+        .joystick-center {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #999;
+            position: absolute;
+            top: 90px;
+            left: 90px;
+            pointer-events: none;
+        }
+        
+        .joystick-info {
+            text-align: center;
+            margin-top: 10px;
+            font-size: 14px;
+            color: #666;
+            font-weight: bold;
+        }
+        
+        .emergency {
+            background: linear-gradient(145deg, #dc3545, #bd2130);
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            padding: 20px;
+            margin-top: 20px;
+            width: 100%;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .emergency:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(220, 53, 69, 0.4);
+        }
+        
+        .keyboard-hint {
+            background: #e7f3ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .keyboard-hint h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+        
+        .keyboard-hint p {
+            margin: 5px 0;
+            color: #555;
+            font-size: 14px;
+        }
+        
+        /* TTS Section */
+        .tts-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        
+        .tts-section h2 {
+            margin-bottom: 15px;
+            color: #333;
+            text-align: center;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+            font-size: 18px;
+        }
+        
+        .catchphrase-btn {
+            background: linear-gradient(145deg, #ffc107, #ff9800);
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .catchphrase-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(255, 152, 0, 0.4);
+        }
+        
+        .catchphrase-btn:active {
+            transform: translateY(0);
+        }
+        
+        .custom-tts {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .custom-tts input {
+            flex: 1;
+            padding: 12px;
+            font-size: 16px;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+            outline: none;
+        }
+        
+        .custom-tts input:focus {
+            border-color: #667eea;
+        }
+        
+        .speak-btn {
+            background: linear-gradient(145deg, #667eea, #5568d3);
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        
+        .speak-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        @media (max-width: 768px) {
+            .controls-wrapper {
+                grid-template-columns: 1fr;
+            }
+            
+            .container {
+                padding: 15px;
+            }
+            
+            .custom-tts {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>🤖 Robot Control Panel</h1>
+    
+    <div class="container">
+        <div id="status" class="status">
+            Connecting to robot...
+        </div>
+        
+        <div class="controls-wrapper">
+            <!-- WASD DRIVING -->
+            <div class="control-section">
+                <h2>🚗 Drive (WASD)</h2>
+                <div class="keyboard-grid wasd-grid">
+                    <div></div>
+                    <button class="key-button drive-key" id="key-w" data-key="w">
+                        <div class="key-label">W</div>
+                        <div class="key-desc">FORWARD</div>
+                    </button>
+                    <div></div>
+                    
+                    <button class="key-button drive-key" id="key-a" data-key="a">
+                        <div class="key-label">A</div>
+                        <div class="key-desc">LEFT</div>
+                    </button>
+                    <button class="key-button stop-key" id="key-s" data-key="s">
+                        <div class="key-label">S</div>
+                        <div class="key-desc">BACK</div>
+                    </button>
+                    <button class="key-button drive-key" id="key-d" data-key="d">
+                        <div class="key-label">D</div>
+                        <div class="key-desc">RIGHT</div>
+                    </button>
+                    
+                    <div></div>
+                    <div></div>
+                    <div></div>
+                </div>
+            </div>
+            
+            <!-- JOYSTICK -->
+            <div class="control-section">
+                <h2>🕹️ Joystick Drive</h2>
+                <div class="joystick-container">
+                    <div class="joystick-base">
+                        <div class="joystick-center"></div>
+                        <div class="joystick-stick" id="joystick"></div>
+                    </div>
+                </div>
+                <div class="joystick-info" id="joystick-info">Center (Stop)</div>
+            </div>
+            
+            <!-- WAIST QE -->
+            <div class="control-section">
+                <h2>🔄 Waist (Q/E)</h2>
+                <div class="keyboard-grid qe-grid">
+                    <button class="key-button waist-key" id="key-q" data-key="q">
+                        <div class="key-label">Q</div>
+                        <div class="key-desc">LEFT</div>
+                    </button>
+                    <button class="key-button waist-key" id="key-e" data-key="e">
+                        <div class="key-label">E</div>
+                        <div class="key-desc">RIGHT</div>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- HEAD TILT 8/2 -->
+            <div class="control-section">
+                <h2>👀 Head Tilt (8/2)</h2>
+                <div class="keyboard-grid numpad-grid">
+                    <div></div>
+                    <button class="key-button head-tilt-key" id="key-8" data-key="8">
+                        <div class="key-label">8</div>
+                        <div class="key-desc">UP</div>
+                    </button>
+                    <div></div>
+                    
+                    <div></div>
+                    <div></div>
+                    <div></div>
+                    
+                    <div></div>
+                    <button class="key-button head-tilt-key" id="key-2" data-key="2">
+                        <div class="key-label">2</div>
+                        <div class="key-desc">DOWN</div>
+                    </button>
+                    <div></div>
+                </div>
+            </div>
+            
+            <!-- HEAD PAN 4/6 -->
+            <div class="control-section">
+                <h2>👁️ Head Pan (4/6)</h2>
+                <div class="keyboard-grid numpad-grid">
+                    <div></div>
+                    <div></div>
+                    <div></div>
+                    
+                    <button class="key-button head-pan-key" id="key-4" data-key="4">
+                        <div class="key-label">4</div>
+                        <div class="key-desc">LEFT</div>
+                    </button>
+                    <div></div>
+                    <button class="key-button head-pan-key" id="key-6" data-key="6">
+                        <div class="key-label">6</div>
+                        <div class="key-desc">RIGHT</div>
+                    </button>
+                    
+                    <div></div>
+                    <div></div>
+                    <div></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- EMERGENCY STOP -->
+        <button class="emergency" onclick="emergencyStop()">
+            🛑 EMERGENCY STOP (SPACE)
+        </button>
+        
+        <!-- KEYBOARD HINTS -->
+        <div class="keyboard-hint">
+            <h3>⌨️ Keyboard Controls Active</h3>
+            <p><strong>WASD:</strong> Drive (W=Forward, S=Back, A=Left, D=Right)</p>
+            <p><strong>Q/E:</strong> Waist Rotation (Q=Left, E=Right)</p>
+            <p><strong>8/2:</strong> Head Tilt (8=Up, 2=Down)</p>
+            <p><strong>4/6:</strong> Head Pan (4=Left, 6=Right)</p>
+            <p><strong>Space:</strong> Emergency Stop All</p>
+            <p><strong>R:</strong> Reset all servos to center (6000)</p>
+        </div>
+        
+        <!-- TEXT-TO-SPEECH SECTION -->
+        <div class="tts-section">
+            <h2>🔊 Text-to-Speech</h2>
+            
+            <button class="catchphrase-btn" onclick="speakCatchphrase()" style="width: 100%; margin-bottom: 20px;">
+                🎲 Random Catchphrase
+            </button>
+            
+            <h3 style="margin-bottom: 10px; color: #666; font-size: 14px;">Custom Message:</h3>
+            <div class="custom-tts">
+                <input type="text" id="customText" placeholder="Type what you want the robot to say..." 
+                       onkeypress="if(event.key==='Enter') speakCustomText()">
+                <button class="speak-btn" onclick="speakCustomText()">
+                    🔊 Speak
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // API endpoint
+        const API_URL = '/api/command';
+        const STATUS_URL = '/api/status';
+        
+        // Track pressed keys
+        const keysPressed = new Set();
+        
+        // Joystick state
+        let joystickActive = false;
+        let joystickInterval = null;
+        
+        // Update status on page load
+        window.onload = function() {
+            checkStatus();
+            setupJoystick();
+            setupKeyboard();
+        };
+        
+        // Check robot status
+        async function checkStatus() {
+            try {
+                const response = await fetch(STATUS_URL);
+                const data = await response.json();
+                
+                const statusDiv = document.getElementById('status');
+                if (data.robot_initialized) {
+                    statusDiv.className = 'status connected';
+                    statusDiv.textContent = '✅ Robot Connected - Keyboard & Joystick Active';
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.textContent = '❌ Robot Not Initialized';
+                }
+            } catch (error) {
+                const statusDiv = document.getElementById('status');
+                statusDiv.className = 'status error';
+                statusDiv.textContent = '❌ Cannot connect to server';
+            }
+        }
+        
+        // Send command to robot
+        async function sendCommand(action, value = null) {
+            try {
+                const payload = { action: action };
+                if (value !== null) {
+                    payload.value = value;
+                }
+                
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                
+                const data = await response.json();
+                
+                if (!data.success) {
+                    console.error('Command failed:', data.error);
+                }
+            } catch (error) {
+                console.error('Error sending command:', error);
+            }
+        }
+        
+        // Send direct servo command
+        async function sendServoCommand(channel, value) {
+            sendCommand('set_servo', { channel: channel, value: value });
+        }
+        
+        // Emergency stop
+        function emergencyStop() {
+            sendCommand('emergency_stop');
+            keysPressed.clear();
+            updateButtonStates();
+        }
+        
+        // Reset to neutral
+        function resetToNeutral() {
+            sendCommand('emergency_stop');
+            keysPressed.clear();
+            updateButtonStates();
+        }
+        
+        // KEYBOARD SETUP
+        function setupKeyboard() {
+            // Keyboard event listeners
+            document.addEventListener('keydown', handleKeyDown);
+            document.addEventListener('keyup', handleKeyUp);
+            
+            // Button click listeners
+            document.querySelectorAll('.key-button').forEach(button => {
+                button.addEventListener('mousedown', (e) => {
+                    const key = button.dataset.key;
+                    if (key) {
+                        handleKeyAction(key, true);
+                    }
+                });
+                
+                button.addEventListener('mouseup', (e) => {
+                    const key = button.dataset.key;
+                    if (key) {
+                        handleKeyAction(key, false);
+                    }
+                });
+                
+                button.addEventListener('mouseleave', (e) => {
+                    const key = button.dataset.key;
+                    if (key && keysPressed.has(key)) {
+                        handleKeyAction(key, false);
+                    }
+                });
+            });
+        }
+        
+        function handleKeyDown(e) {
+            if (e.repeat) return;
+            const key = e.key.toLowerCase();
+            handleKeyAction(key, true);
+        }
+        
+        function handleKeyUp(e) {
+            const key = e.key.toLowerCase();
+            handleKeyAction(key, false);
+        }
+        
+        function handleKeyAction(key, isPressed) {
+            if (isPressed) {
+                keysPressed.add(key);
+                
+                // Drive - WASD
+                if (key === 'w') {
+                    sendCommand('drive', { left: 8000, right: 4000 }); // Forward
+                } else if (key === 's') {
+                    sendCommand('drive', { left: 4000, right: 8000 }); // Backward
+                } else if (key === 'a') {
+                    sendCommand('drive', { left: 8000, right: 8000 }); // Left
+                } else if (key === 'd') {
+                    sendCommand('drive', { left: 4000, right: 4000 }); // Right
+                }
+                
+                // Waist - QE
+                else if (key === 'q') {
+                    sendServoCommand(2, 4000); // Waist left
+                } else if (key === 'e') {
+                    sendServoCommand(2, 8000); // Waist right
+                }
+                
+                // Head tilt - 8/2
+                else if (key === '8') {
+                    sendServoCommand(3, 8000); // Head up
+                } else if (key === '2') {
+                    sendServoCommand(3, 4000); // Head down
+                }
+                
+                // Head pan - 4/6
+                else if (key === '4') {
+                    sendServoCommand(4, 4000); // Head left
+                } else if (key === '6') {
+                    sendServoCommand(4, 8000); // Head right
+                }
+                
+                // Emergency stop - Space
+                else if (key === ' ') {
+                    emergencyStop();
+                }
+                
+                // Reset - R
+                else if (key === 'r') {
+                    resetToNeutral();
+                }
+                
+            } else {
+                keysPressed.delete(key);
+                
+                // Release actions
+                if (['w', 's', 'a', 'd'].includes(key)) {
+                    sendCommand('drive', { left: 6000, right: 6000 }); // Stop wheels
+                } else if (['q', 'e'].includes(key)) {
+                    sendServoCommand(2, 6000); // Center waist
+                } else if (['8', '2'].includes(key)) {
+                    sendServoCommand(3, 6000); // Center head tilt
+                } else if (['4', '6'].includes(key)) {
+                    sendServoCommand(4, 6000); // Center head pan
+                }
+            }
+            
+            updateButtonStates();
+        }
+        
+        function updateButtonStates() {
+            document.querySelectorAll('.key-button').forEach(button => {
+                const key = button.dataset.key;
+                if (key && keysPressed.has(key)) {
+                    button.classList.add('pressed');
+                } else {
+                    button.classList.remove('pressed');
+                }
+            });
+        }
+        
+        // JOYSTICK SETUP
+        function setupJoystick() {
+            const joystick = document.getElementById('joystick');
+            const base = joystick.parentElement;
+            const info = document.getElementById('joystick-info');
+            
+            let isDragging = false;
+            let baseRect = null;
+            
+            joystick.addEventListener('mousedown', startDrag);
+            joystick.addEventListener('touchstart', startDrag);
+            
+            function startDrag(e) {
+                e.preventDefault();
+                isDragging = true;
+                baseRect = base.getBoundingClientRect();
+                joystickActive = true;
+                
+                document.addEventListener('mousemove', drag);
+                document.addEventListener('mouseup', stopDrag);
+                document.addEventListener('touchmove', drag);
+                document.addEventListener('touchend', stopDrag);
+                
+                // Start sending continuous updates
+                joystickInterval = setInterval(updateJoystickCommand, 100);
+            }
+            
+            function drag(e) {
+                if (!isDragging) return;
+                
+                const touch = e.touches ? e.touches[0] : e;
+                const centerX = baseRect.left + baseRect.width / 2;
+                const centerY = baseRect.top + baseRect.height / 2;
+                
+                let deltaX = touch.clientX - centerX;
+                let deltaY = touch.clientY - centerY;
+                
+                // Limit to circle radius (60px from center)
+                const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+                const maxDistance = 60;
+                
+                if (distance > maxDistance) {
+                    const angle = Math.atan2(deltaY, deltaX);
+                    deltaX = Math.cos(angle) * maxDistance;
+                    deltaY = Math.sin(angle) * maxDistance;
+                }
+                
+                // Update joystick position
+                joystick.style.left = (60 + deltaX) + 'px';
+                joystick.style.top = (60 + deltaY) + 'px';
+                
+                // Update info display
+                updateJoystickInfo(deltaX, deltaY);
+            }
+            
+            function stopDrag() {
+                isDragging = false;
+                joystickActive = false;
+                
+                document.removeEventListener('mousemove', drag);
+                document.removeEventListener('mouseup', stopDrag);
+                document.removeEventListener('touchmove', drag);
+                document.removeEventListener('touchend', stopDrag);
+                
+                // Stop continuous updates
+                if (joystickInterval) {
+                    clearInterval(joystickInterval);
+                    joystickInterval = null;
+                }
+                
+                // Return to center
+                joystick.style.left = '60px';
+                joystick.style.top = '60px';
+                info.textContent = 'Center (Stop)';
+                
+                // Stop wheels
+                sendCommand('drive', { left: 6000, right: 6000 });
+            }
+            
+            function updateJoystickInfo(deltaX, deltaY) {
+                const threshold = 20;
+                let direction = '';
+                
+                if (deltaY < -threshold) direction = 'Forward';
+                else if (deltaY > threshold) direction = 'Backward';
+                
+                if (deltaX < -threshold) {
+                    direction = direction ? direction + ' Left' : 'Left';
+                } else if (deltaX > threshold) {
+                    direction = direction ? direction + ' Right' : 'Right';
+                }
+                
+                if (!direction) direction = 'Center';
+                
+                info.textContent = direction;
+            }
+            
+            function updateJoystickCommand() {
+                if (!joystickActive) return;
+                
+                const rect = joystick.getBoundingClientRect();
+                const baseRect = base.getBoundingClientRect();
+                
+                const centerX = baseRect.left + baseRect.width / 2;
+                const centerY = baseRect.top + baseRect.height / 2;
+                const stickCenterX = rect.left + rect.width / 2;
+                const stickCenterY = rect.top + rect.height / 2;
+                
+                const deltaX = stickCenterX - centerX;
+                const deltaY = stickCenterY - centerY;
+                
+                // Map joystick position to wheel speeds
+                // Y-axis: forward/backward, X-axis: turning
+                const forwardSpeed = -deltaY; // Negative because up is negative Y
+                const turnSpeed = deltaX;
+                
+                // Calculate left and right wheel speeds
+                let leftSpeed = 6000 + (forwardSpeed * 33.33) + (turnSpeed * 33.33);
+                let rightSpeed = 6000 - (forwardSpeed * 33.33) + (turnSpeed * 33.33);
+                
+                // Clamp to 4000-8000 range
+                leftSpeed = Math.max(4000, Math.min(8000, Math.round(leftSpeed)));
+                rightSpeed = Math.max(4000, Math.min(8000, Math.round(rightSpeed)));
+                
+                sendCommand('drive', { left: leftSpeed, right: rightSpeed });
+            }
+        }
+        
+        // TEXT-TO-SPEECH FUNCTIONS
+        const catchphrases = [
+            "Greetings human! I am your robot assistant!",
+            "Affirmative. Mission accepted!",
+            "Warning! Obstacle detected ahead!",
+            "Systems operational. Ready for commands!"
+        ];
+        
+        function speakCatchphrase() {
+            // Randomly select one of the 4 catchphrases
+            const randomPhrase = catchphrases[Math.floor(Math.random() * catchphrases.length)];
+            speakText(randomPhrase);
+        }
+        
+        function speakCustomText() {
+            const textInput = document.getElementById('customText');
+            const text = textInput.value.trim();
+            
+            if (text) {
+                speakText(text);
+                textInput.value = ''; // Clear input after speaking
+            } else {
+                alert('Please enter some text first!');
+            }
+        }
+        
+        function speakText(text) {
+            console.log('Speaking:', text);
+            sendCommand('speak', { text: text });
+        }
+    </script>
+</body>
+</html>
